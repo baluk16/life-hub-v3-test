@@ -62,6 +62,25 @@ function saveOT(){
 const PAY_LABELS={OT:'Final OT hourly rate',Morning:'Morning allowance',Afternoon:'Afternoon allowance',Night:'Night allowance',PH:'Public holiday (one day)',RD:'Rest day (up to 4h)',RDAfter4:'Rest day (over 4h)'};
 function allowanceForShift(x){if(x[3]!=='Work')return 0;const t=x[1];if(t==='23:00')return Number(state.rates.Night)||0;if(['11:00','12:00','13:00','14:00'].includes(t))return Number(state.rates.Afternoon)||0;return Number(state.rates.Morning)||0}
 function claimAmount(x){const rates=x.rates||state.rates;return x.type==='PH'?Number(rates.PH)||0:Number(x.hours)<=4?(Number(rates.RD)||0):(Number(rates.RDAfter4)||0)}
+  function renderMonthlyOT(){
+   const monthEl=$('otSummaryMonth');
+   if(!monthEl.value){const d=new Date();monthEl.value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
+   const month=monthEl.value;
+   const ots=(state.ot||[]).filter(x=>typeof x.date==='string'&&x.date.slice(0,7)===month);
+   const claims=(state.claims||[]).filter(x=>typeof x.date==='string'&&x.date.slice(0,7)===month);
+   const otHours=ots.reduce((n,x)=>n+(Number(x.hours)||0),0);
+   const otPay=ots.reduce((n,x)=>n+(Number(x.hours)||0)*(Number.isFinite(Number(x.rate))?Number(x.rate):Number(state.rates.OT)||0),0);
+   const rdPay=claims.filter(x=>x.type==='RD').reduce((n,x)=>n+claimAmount(x),0);
+   const phPay=claims.filter(x=>x.type==='PH').reduce((n,x)=>n+claimAmount(x),0);
+   $('monthlyOTHours').textContent=Number(otHours.toFixed(2))+'h';
+   $('monthlyOTPay').textContent=money(otPay);
+   $('monthlyRDPay').textContent=money(rdPay);
+   $('monthlyPHPay').textContent=money(phPay);
+   $('monthlyTotalPay').textContent=money(otPay+rdPay+phPay);
+   const rows=[...ots.map(x=>({date:x.date,label:(x.type==='planned'?'Planned':'Unplanned')+' OT · '+x.hours+'h',amount:(Number(x.hours)||0)*(Number.isFinite(Number(x.rate))?Number(x.rate):Number(state.rates.OT)||0),note:x.approval||''})),...claims.map(x=>({date:x.date,label:x.type==='RD'?'Rest Day · '+x.hours+'h':'Public Holiday · '+x.hours+'h',amount:claimAmount(x),note:x.note||''}))].sort((a,b)=>a.date.localeCompare(b.date));
+   $('monthlyOTEntries').innerHTML=rows.length?rows.map(x=>`<div class="item row"><div><b>${esc(x.date)}</b><p class="muted">${esc(x.label)}${x.note?' · '+esc(x.note):''}</p></div><b>${money(x.amount)}</b></div>`).join(''):'<p class="muted">No OT or PH/RD claims recorded for this month.</p>';
+  }
+
 function renderPayRates(){
  $('payRatesEditor').hidden=!payEditing;$('payEditButton').textContent=payEditing?'Close Editor':'Edit Rates';
  $('payRatesSummary').innerHTML=Object.entries(PAY_LABELS).map(([key,label])=>`<div class="item row"><span>${esc(label)}</span><b>${money(state.rates[key])}${key==='OT'?'/h':''}</b></div>`).join('');
